@@ -12,9 +12,9 @@ __all__ = [
     "Summary",
     "build_graph",
     "chunk_corpus",
-    "extract",
     "hierarchical_communities",
-    "load_corpus",
     "louvain",
+    "extract",
+    "load_corpus",
     "summarize_communities",
 ]

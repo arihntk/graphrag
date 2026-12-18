@@ -1,6 +1,7 @@
 from graphrag_minimal.corpus import Chunk, Document, chunk_corpus, load_corpus
 from graphrag_minimal.extract import Entity, Extraction, extract
 from graphrag_minimal.graph import Graph, build_graph, hierarchical_communities, louvain
+from graphrag_minimal.summarize import Summary, summarize_communities
 
 __all__ = [
     "Chunk",
@@ -8,10 +9,12 @@ __all__ = [
     "Entity",
     "Extraction",
     "Graph",
+    "Summary",
     "build_graph",
     "chunk_corpus",
     "extract",
     "hierarchical_communities",
     "load_corpus",
     "louvain",
+    "summarize_communities",
 ]

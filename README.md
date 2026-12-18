@@ -1,10 +1,12 @@
-# graphrag-minimal
+# graphrag
 
 A graph index over a small corpus, with hierarchical communities, community summaries, and both query paths the paper describes.
 
 ## Run
 
 ```bash
+git clone https://github.com/arihntk/graphrag
+cd graphrag
 uv sync
 uv run python -m graphrag_minimal build
 uv run python -m graphrag_minimal eval

@@ -68,9 +68,11 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
     summaries = summarize_communities(graph, tree, chunks)
     items = load_questions(questions_path)
 
+    deepest = max((summary.level for summary in summaries), default=0)
+    leaf_summaries = [summary for summary in summaries if summary.level == deepest]
     systems = {
         "vector_rag": lambda item: vector_rag_answer(item.question, chunks, top_k=k),
-        "graphrag_global": lambda item: global_query(item.question, summaries),
+        "graphrag_global": lambda item: global_query(item.question, leaf_summaries),
         "graphrag_local": lambda item: local_query(item.question, graph, chunks),
     }
     rows: dict[str, list[dict]] = {name: [] for name in systems}
@@ -81,8 +83,22 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
             answers[name][item.id] = answer
             rows[name].append(score_answer(answer, item))
 
+    level_rows = []
+    for level in sorted({summary.level for summary in summaries}):
+        subset = [summary for summary in summaries if summary.level == level]
+        level_scores = [score_answer(global_query(item.question, subset), item) for item in items]
+        level_rows.append(
+            (
+                level,
+                len(subset),
+                sum(row["comprehensiveness"] for row in level_scores) / len(level_scores),
+                sum(row["empowerment"] for row in level_scores) / len(level_scores),
+            )
+        )
     report = {
         "graph": graph.stats(),
+        "levels": level_rows,
+        "global_level": deepest,
         "communities": len(tree),
         "summaries": len(summaries),
         "chunks": len(chunks),
@@ -126,6 +142,13 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
             f"| {name} | {scores['comprehensiveness'] * 100:.1f}% | {scores['empowerment'] * 100:.1f}% | "
             f"{scores['directness'] * 100:.1f}% | {scores['sentences']:.1f} |"
         )
+    lines.extend(["", "## Community level sensitivity", "",
+                  "The global path maps over the summaries of one level. The deepest level is used above, chosen by rule "
+                  "rather than by scoring the questions. The same path at every level:", "",
+                  "| Level | Summaries | Comprehensiveness | Empowerment |",
+                  "| --- | ---: | ---: | ---: |"])
+    for level, count, comp, emp in report["levels"]:
+        lines.append(f"| {level} | {count} | {comp * 100:.1f}% | {emp * 100:.1f}% |")
     lines.extend(["", "## Per question", "", "| Question | vector_rag | graphrag_global | graphrag_local |", "| --- | ---: | ---: | ---: |"])
     for item in items:
         cells = []

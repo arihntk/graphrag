@@ -1,0 +1,37 @@
+# graphrag-minimal
+
+A graph index over a small corpus, with hierarchical communities, community summaries, and both query paths the paper describes.
+
+## Run
+
+```bash
+uv sync
+uv run python -m graphrag_minimal build
+uv run python -m graphrag_minimal eval
+```
+
+One question at a time, through either path:
+
+```bash
+uv run python -m graphrag_minimal global "What are the main approaches to agent memory?"
+uv run python -m graphrag_minimal local "How is a knowledge graph used for retrieval?"
+```
+
+## Results
+
+`results/comparison.md` holds the comparison against a plain retrieval baseline on the same corpus and the same questions, with the command that produced it at the top.
+
+Three systems are scored. `vector_rag` takes the five best matching chunks and returns the sentences that overlap the question. `graphrag_global` maps the question over every community summary and keeps the best matching sentences. `graphrag_local` finds the entities named in the question, walks one hop from them, and returns the sentences that carry those entities.
+
+What is substituted, and what it costs. The paper builds its graph with a language model and writes its community summaries with one. Neither exists here, so entities and relations come from patterns over capitalised phrases and pairs that appear together, and a community summary is a selection of its most central sentences rather than prose written about them. The retrieval baseline uses term frequency weights instead of embeddings. So this is the shape of the pipeline with weaker parts, not a reproduction of the paper, and the numbers should be read as a comparison between three systems inside this repo.
+
+The four dimensions the paper judges are replaced by proxies, since there is no model to judge with: comprehensiveness is the share of a hand written key fact list that appears in the answer, empowerment is the share of secondary facts, and directness is key facts divided by sentences returned. The questions and their key facts were written from the domain before the summaries existed, not generated from the summaries being scored, which is the failure mode the paper's critics point at.
+
+## Files
+
+`corpus.py` loads the abstracts and cuts them into chunks. `extract.py` finds entities and the pairs that appear together. `graph.py` builds the graph, resolves names by normalising them, and finds communities with a modularity pass run again inside each community for the hierarchy. `summarize.py` writes one summary per community. `query.py` holds the global and local paths. `baseline.py` is the retrieval baseline. `evaluate.py` scores all three and writes the table.
+
+## Paper
+
+From Local to Global: A Graph RAG Approach to Query-Focused Summarization. Edge et al. 2024.
+https://arxiv.org/abs/2404.16130

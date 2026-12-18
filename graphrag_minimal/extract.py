@@ -15,6 +15,13 @@ STOP = frozenset(
     "in on at by for to of from with as is are was were be been being has have had do does did can could "
     "may might must will would should not no yes abstract introduction conclusion results discussion".split()
 )
+VERB_RE = re.compile(
+    r"\b(?:is|are|was|were|uses?|used|using|builds?|built|extends?|improves?|improved|reduces?|"
+    r"outperforms?|introduces?|proposes?|combines?|combine|stores?|retrieves?|retrieval|queries|"
+    r"trains?|trained|evaluates?|supports?|requires?|contains?|includes?|links?|maps?)\b",
+    re.I,
+)
+FULL_ACR_RE = re.compile(r"\b([A-Z][A-Za-z][A-Za-z\s]{2,60}?)\s*\(([A-Z]{2,8})s?\)")
 TECH_TERMS = (
     "retrieval augmented generation", "knowledge graph", "vector database", "language model",
     "large language model", "reinforcement learning", "fine tuning", "chain of thought",
@@ -34,6 +41,7 @@ class Entity:
 class Extraction:
     entities: dict[str, Entity] = field(default_factory=dict)
     relations: Counter = field(default_factory=Counter)
+    aliases: dict[str, str] = field(default_factory=dict)
     chunk_entities: dict[int, set[str]] = field(default_factory=dict)
 
 
@@ -80,12 +88,48 @@ def extract(chunks: list[Chunk]) -> Extraction:
                     result.entities[key] = Entity(name=name, key=key, chunks=(chunk.id,))
                 elif chunk.id not in existing.chunks:
                     result.entities[key] = Entity(name=existing.name, key=key, chunks=tuple(sorted(existing.chunks + (chunk.id,))))
-            for i, left in enumerate(names):
-                for right in names[i + 1:]:
+            spans = []
+            for name in names:
+                located = re.search(re.escape(name), sentence)
+                if located:
+                    spans.append((located.start(), located.end(), name))
+            spans.sort()
+            for i, (start_a, end_a, left) in enumerate(spans):
+                for start_b, _end_b, right in spans[i + 1:]:
                     a, b = normalise(left), normalise(right)
                     if a == b:
                         continue
+                    weight = 2.0 if VERB_RE.search(sentence[end_a:start_b]) else 1.0
                     pair = (a, b) if a < b else (b, a)
-                    result.relations[pair] += 1
+                    result.relations[pair] += weight
+            for match in FULL_ACR_RE.finditer(sentence):
+                full, acronym = normalise(match.group(1)), match.group(2).lower()
+                if len(full) > 2:
+                    result.aliases[full] = acronym
         result.chunk_entities[chunk.id] = found
+    _merge_aliases(result)
     return result
+
+
+def _merge_aliases(result: Extraction) -> None:
+    mapping: dict[str, str] = {}
+    for full, acronym in result.aliases.items():
+        if acronym in result.entities and full in result.entities and acronym != full:
+            mapping[acronym] = full
+    if not mapping:
+        return
+    for acronym, full in mapping.items():
+        short = result.entities.pop(acronym, None)
+        target = result.entities[full]
+        chunks = tuple(sorted(set(target.chunks) | set(short.chunks if short else ())))
+        result.entities[full] = Entity(name=target.name, key=full, chunks=chunks)
+    remapped: Counter = Counter()
+    for (a, b), weight in result.relations.items():
+        left, right = mapping.get(a, a), mapping.get(b, b)
+        if left == right:
+            continue
+        pair = (left, right) if left < right else (right, left)
+        remapped[pair] += weight
+    result.relations = remapped
+    for chunk_id, keys in result.chunk_entities.items():
+        result.chunk_entities[chunk_id] = {mapping.get(key, key) for key in keys}

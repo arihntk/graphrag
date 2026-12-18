@@ -30,7 +30,7 @@ class Graph:
         return {"nodes": len(self.nodes), "edges": len(self.edges)}
 
 
-def build_graph(extraction: Extraction, min_edge_weight: float = 2.0, max_nodes: int = 600) -> Graph:
+def build_graph(extraction: Extraction, min_edge_weight: float = 1.0, max_nodes: int = 600) -> Graph:
     graph = Graph()
     ranked = sorted(extraction.entities.values(), key=lambda e: (-len(e.chunks), e.key))
     keep = {entity.key for entity in ranked[:max_nodes]}

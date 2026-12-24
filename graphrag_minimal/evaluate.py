@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from graphrag_minimal.baseline import vector_rag_answer
+from graphrag_minimal.baseline import bm25_answer, vector_rag_answer
 from graphrag_minimal.corpus import chunk_corpus, load_corpus
 from graphrag_minimal.extract import extract
 from graphrag_minimal.graph import build_graph, hierarchical_communities
@@ -72,6 +72,7 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
     leaf_summaries = [summary for summary in summaries if summary.level == deepest]
     systems = {
         "vector_rag": lambda item: vector_rag_answer(item.question, chunks, top_k=k),
+        "bm25": lambda item: bm25_answer(item.question, chunks, top_k=k),
         "graphrag_global": lambda item: global_query(item.question, leaf_summaries),
         "graphrag_local": lambda item: local_query(item.question, graph, chunks),
     }
@@ -149,10 +150,10 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
                   "| --- | ---: | ---: | ---: |"])
     for level, count, comp, emp in report["levels"]:
         lines.append(f"| {level} | {count} | {comp * 100:.1f}% | {emp * 100:.1f}% |")
-    lines.extend(["", "## Per question", "", "| Question | vector_rag | graphrag_global | graphrag_local |", "| --- | ---: | ---: | ---: |"])
+    lines.extend(["", "## Per question", "", "| Question | vector_rag | bm25 | graphrag_global | graphrag_local |", "| --- | ---: | ---: | ---: | ---: |"])
     for item in items:
         cells = []
-        for name in ("vector_rag", "graphrag_global", "graphrag_local"):
+        for name in ("vector_rag", "bm25", "graphrag_global", "graphrag_local"):
             covered = _covered(answers[name][item.id], item.key_facts)
             cells.append(f"{len(covered)}/{len(item.key_facts)}")
         lines.append(f"| {item.id} {item.question[:60]} | " + " | ".join(cells) + " |")

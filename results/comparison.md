@@ -9,6 +9,7 @@ The paper judges answers with a model on four dimensions. There is no model here
 | System | Comprehensiveness | Empowerment | Directness | Sentences |
 | --- | ---: | ---: | ---: | ---: |
 | vector_rag | 54.2% | 14.8% | 28.1% | 7.6 |
+| bm25 | 58.3% | 18.5% | 30.2% | 7.7 |
 | graphrag_global | 43.1% | 13.0% | 28.2% | 6.6 |
 | graphrag_local | 41.7% | 11.1% | 22.6% | 6.4 |
 
@@ -24,23 +25,23 @@ The global path maps over the summaries of one level. The deepest level is used 
 
 ## Per question
 
-| Question | vector_rag | graphrag_global | graphrag_local |
-| --- | ---: | ---: | ---: |
-| g1 What are the main approaches to giving language agents long  | 1/4 | 2/4 | 2/4 |
-| g2 What are the main themes in this collection of abstracts? | 3/4 | 2/4 | 0/4 |
-| g3 Which recurring problems do these papers identify with retri | 2/4 | 2/4 | 2/4 |
-| g4 What role do knowledge graphs play across these works? | 2/4 | 2/4 | 3/4 |
-| g5 How do these papers evaluate memory systems? | 4/4 | 3/4 | 1/4 |
-| g6 What are the common failure modes reported for agent memory? | 0/4 | 1/4 | 1/4 |
-| g7 Which techniques are used to compress or summarise long hist | 3/4 | 0/4 | 0/4 |
-| g8 What kinds of benchmarks appear across these abstracts? | 2/4 | 2/4 | 4/4 |
-| g9 How is episodic memory distinguished from semantic memory in | 2/4 | 1/4 | 1/4 |
-| g10 What do these papers say about updating or forgetting stored | 1/4 | 1/4 | 1/4 |
-| g11 Which architectural components recur across the memory syste | 1/4 | 2/4 | 1/4 |
-| g12 What are the open problems these abstracts point at? | 1/4 | 1/4 | 0/4 |
-| l1 How is a knowledge graph used for retrieval in these papers? | 3/4 | 3/4 | 4/4 |
-| l2 What does the work on agent memory say about consolidation? | 3/4 | 2/4 | 3/4 |
-| l3 How does retrieval augmented generation handle chunking? | 4/4 | 2/4 | 2/4 |
-| l4 What does the corpus say about evaluation of long conversati | 3/4 | 3/4 | 2/4 |
-| l5 What is said about hallucinations in these abstracts? | 1/4 | 0/4 | 2/4 |
-| l6 Which papers discuss multi hop questions? | 3/4 | 2/4 | 1/4 |
+| Question | vector_rag | bm25 | graphrag_global | graphrag_local |
+| --- | ---: | ---: | ---: | ---: |
+| g1 What are the main approaches to giving language agents long  | 1/4 | 1/4 | 2/4 | 2/4 |
+| g2 What are the main themes in this collection of abstracts? | 3/4 | 4/4 | 2/4 | 0/4 |
+| g3 Which recurring problems do these papers identify with retri | 2/4 | 2/4 | 2/4 | 2/4 |
+| g4 What role do knowledge graphs play across these works? | 2/4 | 2/4 | 2/4 | 3/4 |
+| g5 How do these papers evaluate memory systems? | 4/4 | 3/4 | 3/4 | 1/4 |
+| g6 What are the common failure modes reported for agent memory? | 0/4 | 0/4 | 1/4 | 1/4 |
+| g7 Which techniques are used to compress or summarise long hist | 3/4 | 3/4 | 0/4 | 0/4 |
+| g8 What kinds of benchmarks appear across these abstracts? | 2/4 | 2/4 | 2/4 | 4/4 |
+| g9 How is episodic memory distinguished from semantic memory in | 2/4 | 2/4 | 1/4 | 1/4 |
+| g10 What do these papers say about updating or forgetting stored | 1/4 | 1/4 | 1/4 | 1/4 |
+| g11 Which architectural components recur across the memory syste | 1/4 | 1/4 | 2/4 | 1/4 |
+| g12 What are the open problems these abstracts point at? | 1/4 | 1/4 | 1/4 | 0/4 |
+| l1 How is a knowledge graph used for retrieval in these papers? | 3/4 | 3/4 | 3/4 | 4/4 |
+| l2 What does the work on agent memory say about consolidation? | 3/4 | 3/4 | 2/4 | 3/4 |
+| l3 How does retrieval augmented generation handle chunking? | 4/4 | 4/4 | 2/4 | 2/4 |
+| l4 What does the corpus say about evaluation of long conversati | 3/4 | 3/4 | 3/4 | 2/4 |
+| l5 What is said about hallucinations in these abstracts? | 1/4 | 4/4 | 0/4 | 2/4 |
+| l6 Which papers discuss multi hop questions? | 3/4 | 3/4 | 2/4 | 1/4 |

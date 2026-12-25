@@ -15,7 +15,7 @@ The paper judges answers with a model on four dimensions. There is no model here
 
 ## Community level sensitivity
 
-The global path maps over the summaries of one level. The deepest level is used above, chosen by rule rather than by scoring the questions. The same path at every level:
+The global path maps over the summaries of one level, here level 2. That level is chosen on a held out sample of corpus chunks, every fifth chunk, by picking the level whose summaries cover those chunks best, so the questions never enter the choice. The same path at every level:
 
 | Level | Summaries | Comprehensiveness | Empowerment |
 | --- | ---: | ---: | ---: |

@@ -59,6 +59,33 @@ def score_answer(answer: str, item: Item) -> dict[str, float]:
     }
 
 
+def _content_terms(text: str) -> set[str]:
+    from graphrag_minimal.baseline import _terms
+
+    return set(_terms(text))
+
+
+def select_level(summaries: list, chunks: list, every: int = 5) -> int:
+    held_out = chunks[::every]
+    levels = sorted({summary.level for summary in summaries})
+    best_level, best_score = levels[0], -1.0
+    for level in levels:
+        subset = [summary for summary in summaries if summary.level == level]
+        if not subset:
+            continue
+        scores = []
+        for chunk in held_out:
+            wanted = _content_terms(chunk.text)
+            if not wanted:
+                continue
+            overlap = max((len(wanted & _content_terms(summary.text)) for summary in subset), default=0)
+            scores.append(overlap / len(wanted))
+        score = sum(scores) / len(scores) if scores else 0.0
+        if score > best_score:
+            best_level, best_score = level, score
+    return best_level
+
+
 def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEFAULT_OUTPUT, k: int = 5) -> dict:
     documents = load_corpus()
     chunks = chunk_corpus(documents)
@@ -68,8 +95,8 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
     summaries = summarize_communities(graph, tree, chunks)
     items = load_questions(questions_path)
 
-    deepest = max((summary.level for summary in summaries), default=0)
-    leaf_summaries = [summary for summary in summaries if summary.level == deepest]
+    chosen_level = select_level(summaries, chunks)
+    leaf_summaries = [summary for summary in summaries if summary.level == chosen_level]
     systems = {
         "vector_rag": lambda item: vector_rag_answer(item.question, chunks, top_k=k),
         "bm25": lambda item: bm25_answer(item.question, chunks, top_k=k),
@@ -99,7 +126,7 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
     report = {
         "graph": graph.stats(),
         "levels": level_rows,
-        "global_level": deepest,
+        "global_level": chosen_level,
         "communities": len(tree),
         "summaries": len(summaries),
         "chunks": len(chunks),
@@ -144,8 +171,9 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
             f"{scores['directness'] * 100:.1f}% | {scores['sentences']:.1f} |"
         )
     lines.extend(["", "## Community level sensitivity", "",
-                  "The global path maps over the summaries of one level. The deepest level is used above, chosen by rule "
-                  "rather than by scoring the questions. The same path at every level:", "",
+                  f"The global path maps over the summaries of one level, here level {report['global_level']}. That level is "
+                  "chosen on a held out sample of corpus chunks, every fifth chunk, by picking the level whose summaries cover "
+                  "those chunks best, so the questions never enter the choice. The same path at every level:", "",
                   "| Level | Summaries | Comprehensiveness | Empowerment |",
                   "| --- | ---: | ---: | ---: |"])
     for level, count, comp, emp in report["levels"]:

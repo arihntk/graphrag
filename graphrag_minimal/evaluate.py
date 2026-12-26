@@ -101,7 +101,7 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
         "vector_rag": lambda item: vector_rag_answer(item.question, chunks, top_k=k),
         "bm25": lambda item: bm25_answer(item.question, chunks, top_k=k),
         "graphrag_global": lambda item: global_query(item.question, leaf_summaries),
-        "graphrag_local": lambda item: local_query(item.question, graph, chunks),
+        "graphrag_local": lambda item: local_query(item.question, graph, chunks, hops=2),
     }
     rows: dict[str, list[dict]] = {name: [] for name in systems}
     answers: dict[str, dict[str, str]] = {name: {} for name in systems}

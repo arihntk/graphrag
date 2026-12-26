@@ -51,16 +51,17 @@ def local_query(question: str, graph: Graph, chunks: list[Chunk], sentences: int
     seeds = match_entities(question, graph)
     if not seeds:
         return ""
+    distance: dict[str, int] = {node: 0 for node in seeds}
     frontier = set(seeds)
-    visited = set(seeds)
-    for _ in range(hops):
+    for step in range(1, hops + 1):
         next_frontier = set()
         for node in frontier:
             for neighbour in graph.neighbours(node):
-                if neighbour not in visited:
+                if neighbour not in distance:
+                    distance[neighbour] = step
                     next_frontier.add(neighbour)
-        visited |= next_frontier
         frontier = next_frontier
+    visited = set(distance)
     terms = _terms(question)
     chunk_ids: set[int] = set()
     for node in visited:
@@ -72,7 +73,7 @@ def local_query(question: str, graph: Graph, chunks: list[Chunk], sentences: int
             if not (40 <= len(sentence) <= 400):
                 continue
             sentence_terms = _terms(sentence)
-            entity_hits = len(visited & sentence_terms)
+            entity_hits = sum(1.0 / (1.0 + distance[node]) for node in visited & sentence_terms)
             if entity_hits == 0:
                 continue
             overlap = len(terms & sentence_terms)

@@ -123,8 +123,25 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
                 sum(row["empowerment"] for row in level_scores) / len(level_scores),
             )
         )
+    breadth_rows = []
+    for label, levels in (
+        ("one level", {chosen_level}),
+        ("two levels", {chosen_level, max(0, chosen_level - 1)}),
+        ("every level", {summary.level for summary in summaries}),
+    ):
+        subset = [summary for summary in summaries if summary.level in levels]
+        breadth_scores = [score_answer(global_query(item.question, subset), item) for item in items]
+        breadth_rows.append(
+            (
+                label,
+                len(subset),
+                sum(row["comprehensiveness"] for row in breadth_scores) / len(breadth_scores),
+                sum(row["empowerment"] for row in breadth_scores) / len(breadth_scores),
+            )
+        )
     report = {
         "graph": graph.stats(),
+        "breadth": breadth_rows,
         "levels": level_rows,
         "global_level": chosen_level,
         "communities": len(tree),
@@ -178,6 +195,13 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
                   "| --- | ---: | ---: | ---: |"])
     for level, count, comp, emp in report["levels"]:
         lines.append(f"| {level} | {count} | {comp * 100:.1f}% | {emp * 100:.1f}% |")
+    lines.extend(["", "## How many levels the global path should read", "",
+                  "Reading more than one level was tried and does not help. Breadth buys a little empowerment and costs "
+                  "comprehensiveness, which is the dimension that matters for a question that asks about the whole corpus:", "",
+                  "| Breadth | Summaries | Comprehensiveness | Empowerment |",
+                  "| --- | ---: | ---: | ---: |"])
+    for label, count, comp, emp in report["breadth"]:
+        lines.append(f"| {label} | {count} | {comp * 100:.1f}% | {emp * 100:.1f}% |")
     lines.extend(["", "## Per question", "", "| Question | vector_rag | bm25 | graphrag_global | graphrag_local |", "| --- | ---: | ---: | ---: | ---: |"])
     for item in items:
         cells = []

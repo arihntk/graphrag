@@ -23,6 +23,16 @@ The global path maps over the summaries of one level, here level 2. That level i
 | 1 | 39 | 41.7% | 14.8% |
 | 2 | 34 | 43.1% | 13.0% |
 
+## How many levels the global path should read
+
+Reading more than one level was tried and does not help. Breadth buys a little empowerment and costs comprehensiveness, which is the dimension that matters for a question that asks about the whole corpus:
+
+| Breadth | Summaries | Comprehensiveness | Empowerment |
+| --- | ---: | ---: | ---: |
+| one level | 34 | 43.1% | 13.0% |
+| two levels | 73 | 38.9% | 16.7% |
+| every level | 95 | 37.5% | 14.8% |
+
 ## Per question
 
 | Question | vector_rag | bm25 | graphrag_global | graphrag_local |

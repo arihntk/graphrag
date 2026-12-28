@@ -66,6 +66,8 @@ def candidate_names(sentence: str) -> list[str]:
     for name in names:
         if len(name) < 3 or name.lower() in STOP:
             continue
+        if len(name.split()) > 4:
+            continue
         if name.isupper() and len(name) < 2:
             continue
         out.append(name)

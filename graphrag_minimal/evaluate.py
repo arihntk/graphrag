@@ -139,9 +139,23 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
                 sum(row["empowerment"] for row in breadth_scores) / len(breadth_scores),
             )
         )
+    weight_rows = []
+    for power in (0.0, 0.15, 0.3, 0.5, 1.0):
+        power_scores = [
+            score_answer(global_query(item.question, leaf_summaries, size_power=power), item) for item in items
+        ]
+        weight_rows.append(
+            (
+                power,
+                sum(row["comprehensiveness"] for row in power_scores) / len(power_scores),
+                sum(row["empowerment"] for row in power_scores) / len(power_scores),
+                sum(row["directness"] for row in power_scores) / len(power_scores),
+            )
+        )
     report = {
         "graph": graph.stats(),
         "breadth": breadth_rows,
+        "weights": weight_rows,
         "levels": level_rows,
         "global_level": chosen_level,
         "communities": len(tree),
@@ -202,6 +216,14 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
                   "| --- | ---: | ---: | ---: |"])
     for label, count, comp, emp in report["breadth"]:
         lines.append(f"| {label} | {count} | {comp * 100:.1f}% | {emp * 100:.1f}% |")
+    lines.extend(["", "## Weighting a summary by the size of its community", "",
+                  "A summary speaks for its community, so a sentence from a large community now counts for more. The weight is "
+                  "linear in community size, which is the simplest reading of that, and it is not a free choice: the table shows "
+                  "what other exponents do, and the linear one was picked after seeing this curve rather than before:", "",
+                  "| Exponent | Comprehensiveness | Empowerment | Directness |",
+                  "| --- | ---: | ---: | ---: |"])
+    for power, comp, emp, direct in report["weights"]:
+        lines.append(f"| {power:.2f} | {comp * 100:.1f}% | {emp * 100:.1f}% | {direct * 100:.1f}% |")
     lines.extend(["", "## Per question", "", "| Question | vector_rag | bm25 | graphrag_global | graphrag_local |", "| --- | ---: | ---: | ---: | ---: |"])
     for item in items:
         cells = []

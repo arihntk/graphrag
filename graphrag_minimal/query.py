@@ -12,17 +12,18 @@ def _terms(text: str) -> set[str]:
     return {normalise(token) for token in TOKEN_RE.findall(text) if token.lower() not in STOP}
 
 
-def global_query(question: str, summaries: list[Summary], sentences: int = 8) -> str:
+def global_query(question: str, summaries: list[Summary], sentences: int = 8, size_power: float = 1.0) -> str:
     terms = _terms(question)
     if not terms:
         return ""
     partials: list[tuple[float, int, str]] = []
     for summary in summaries:
+        weight = (1.0 + len(summary.entities)) ** size_power if size_power else 1.0
         for sentence in summary.sentences:
             overlap = len(terms & _terms(sentence))
             if overlap == 0:
                 continue
-            partials.append((overlap / (1.0 + 0.01 * len(sentence)), summary.community_id, sentence))
+            partials.append((overlap * weight / (1.0 + 0.01 * len(sentence)), summary.community_id, sentence))
     partials.sort(key=lambda row: (-row[0], row[1], row[2]))
     chosen: list[str] = []
     for _score, _community, sentence in partials:

@@ -15,13 +15,13 @@ The paper judges answers with a model on four dimensions. There is no model here
 
 ## Community level sensitivity
 
-The global path maps over the summaries of one level, here level 1. That level is chosen on a held out sample of corpus chunks, every fifth chunk, by picking the level whose summaries cover those chunks best, so the questions never enter the choice. The same path at every level:
+The global path maps over the summaries of one level, here level 1, unweighted so the table measures the level and not the weight. That level is chosen on a held out sample of corpus chunks, every fifth chunk, by picking the level whose summaries cover those chunks best, so the questions never enter the choice. The same path at every level:
 
 | Level | Summaries | Comprehensiveness | Empowerment |
 | --- | ---: | ---: | ---: |
-| 0 | 23 | 50.0% | 20.4% |
-| 1 | 31 | 54.2% | 14.8% |
-| 2 | 26 | 52.8% | 16.7% |
+| 0 | 23 | 47.2% | 22.2% |
+| 1 | 31 | 45.8% | 20.4% |
+| 2 | 26 | 47.2% | 22.2% |
 
 ## How many levels the global path should read
 
@@ -29,13 +29,13 @@ Reading more than one level was tried and does not help. Breadth buys a little e
 
 | Breadth | Summaries | Comprehensiveness | Empowerment |
 | --- | ---: | ---: | ---: |
-| one level | 31 | 54.2% | 14.8% |
-| two levels | 54 | 51.4% | 20.4% |
-| every level | 80 | 52.8% | 20.4% |
+| one level | 31 | 45.8% | 20.4% |
+| two levels | 54 | 44.4% | 16.7% |
+| every level | 80 | 45.8% | 20.4% |
 
 ## Weighting a summary by the size of its community
 
-A summary speaks for its community, so a sentence from a large community now counts for more. The weight is linear in community size, which is the simplest reading of that, and it is not a free choice: the table shows what other exponents do, and the linear one was picked after seeing this curve rather than before:
+A summary speaks for its community, so a sentence from a large community counts for more. The exponent used above is 1.0, chosen on the same held out chunks as the level, so the questions do not enter that choice. The table below is the in sample view, scored on the questions, and is shown only so a reader can see how flat or steep the choice is:
 
 | Exponent | Comprehensiveness | Empowerment | Directness |
 | --- | ---: | ---: | ---: |

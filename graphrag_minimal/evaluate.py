@@ -86,6 +86,28 @@ def select_level(summaries: list, chunks: list, every: int = 5) -> int:
     return best_level
 
 
+def select_size_power(summaries: list, chunks: list, exponents: tuple[float, ...] = (0.0, 0.15, 0.3, 0.5, 1.0), every: int = 5) -> float:
+    held_out = chunks[::every]
+    best_power, best_score = exponents[0], -1.0
+    for power in exponents:
+        scores = []
+        for chunk in held_out:
+            wanted = _content_terms(chunk.text)
+            if not wanted:
+                continue
+            best = 0.0
+            for summary in summaries:
+                weight = (1.0 + len(summary.entities)) ** power if power else 1.0
+                overlap = len(wanted & _content_terms(summary.text))
+                if overlap:
+                    best = max(best, overlap * weight / len(wanted))
+            scores.append(best)
+        score = sum(scores) / len(scores) if scores else 0.0
+        if score > best_score:
+            best_power, best_score = power, score
+    return best_power
+
+
 def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEFAULT_OUTPUT, k: int = 5) -> dict:
     documents = load_corpus()
     chunks = chunk_corpus(documents)
@@ -96,11 +118,12 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
     items = load_questions(questions_path)
 
     chosen_level = select_level(summaries, chunks)
+    chosen_power = select_size_power([s for s in summaries if s.level == chosen_level], chunks)
     leaf_summaries = [summary for summary in summaries if summary.level == chosen_level]
     systems = {
         "vector_rag": lambda item: vector_rag_answer(item.question, chunks, top_k=k),
         "bm25": lambda item: bm25_answer(item.question, chunks, top_k=k),
-        "graphrag_global": lambda item: global_query(item.question, leaf_summaries),
+        "graphrag_global": lambda item: global_query(item.question, leaf_summaries, size_power=chosen_power),
         "graphrag_local": lambda item: local_query(item.question, graph, chunks, hops=2),
     }
     rows: dict[str, list[dict]] = {name: [] for name in systems}
@@ -114,7 +137,7 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
     level_rows = []
     for level in sorted({summary.level for summary in summaries}):
         subset = [summary for summary in summaries if summary.level == level]
-        level_scores = [score_answer(global_query(item.question, subset), item) for item in items]
+        level_scores = [score_answer(global_query(item.question, subset, size_power=0.0), item) for item in items]
         level_rows.append(
             (
                 level,
@@ -130,7 +153,7 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
         ("every level", {summary.level for summary in summaries}),
     ):
         subset = [summary for summary in summaries if summary.level in levels]
-        breadth_scores = [score_answer(global_query(item.question, subset), item) for item in items]
+        breadth_scores = [score_answer(global_query(item.question, subset, size_power=0.0), item) for item in items]
         breadth_rows.append(
             (
                 label,
@@ -158,6 +181,7 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
         "weights": weight_rows,
         "levels": level_rows,
         "global_level": chosen_level,
+        "global_power": chosen_power,
         "communities": len(tree),
         "summaries": len(summaries),
         "chunks": len(chunks),
@@ -202,7 +226,8 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
             f"{scores['directness'] * 100:.1f}% | {scores['sentences']:.1f} |"
         )
     lines.extend(["", "## Community level sensitivity", "",
-                  f"The global path maps over the summaries of one level, here level {report['global_level']}. That level is "
+                  f"The global path maps over the summaries of one level, here level {report['global_level']}, unweighted so the "
+                  "table measures the level and not the weight. That level is "
                   "chosen on a held out sample of corpus chunks, every fifth chunk, by picking the level whose summaries cover "
                   "those chunks best, so the questions never enter the choice. The same path at every level:", "",
                   "| Level | Summaries | Comprehensiveness | Empowerment |",
@@ -217,9 +242,10 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
     for label, count, comp, emp in report["breadth"]:
         lines.append(f"| {label} | {count} | {comp * 100:.1f}% | {emp * 100:.1f}% |")
     lines.extend(["", "## Weighting a summary by the size of its community", "",
-                  "A summary speaks for its community, so a sentence from a large community now counts for more. The weight is "
-                  "linear in community size, which is the simplest reading of that, and it is not a free choice: the table shows "
-                  "what other exponents do, and the linear one was picked after seeing this curve rather than before:", "",
+                  "A summary speaks for its community, so a sentence from a large community counts for more. The exponent used above is "
+                  f"{report['global_power']}, chosen on the same held out chunks as the level, so the questions do not enter that choice. "
+                  "The table below is the in sample view, scored on the questions, and is shown only so a reader can see how flat or "
+                  "steep the choice is:", "",
                   "| Exponent | Comprehensiveness | Empowerment | Directness |",
                   "| --- | ---: | ---: | ---: |"])
     for power, comp, emp, direct in report["weights"]:

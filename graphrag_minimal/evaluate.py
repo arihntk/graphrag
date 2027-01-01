@@ -127,12 +127,17 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
         "graphrag_local": lambda item: local_query(item.question, graph, chunks, hops=2),
     }
     rows: dict[str, list[dict]] = {name: [] for name in systems}
+    totals: dict[str, dict[str, float]] = {name: {"covered": 0.0, "sentences": 0.0} for name in systems}
     answers: dict[str, dict[str, str]] = {name: {} for name in systems}
     for name, runner in systems.items():
         for item in items:
             answer = runner(item)
             answers[name][item.id] = answer
-            rows[name].append(score_answer(answer, item))
+            scored = score_answer(answer, item)
+            rows[name].append(scored)
+            covered = len(_covered(answer, item.key_facts))
+            totals[name]["covered"] += covered
+            totals[name]["sentences"] += scored["sentences"]
 
     level_rows = []
     for level in sorted({summary.level for summary in summaries}):
@@ -193,6 +198,9 @@ def run(questions_path: str | Path = DEFAULT_QUESTIONS, output: str | Path = DEF
                 "empowerment": sum(r["empowerment"] for r in rows[name]) / len(rows[name]),
                 "directness": sum(r["directness"] for r in rows[name]) / len(rows[name]),
                 "sentences": sum(r["sentences"] for r in rows[name]) / len(rows[name]),
+                "directness_pooled": (
+                    totals[name]["covered"] / totals[name]["sentences"] if totals[name]["sentences"] else 0.0
+                ),
             }
             for name in systems
         },
@@ -213,17 +221,19 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
         "",
         "The paper judges answers with a model on four dimensions. There is no model here, so each dimension is a proxy "
         "computed from a hand written key fact list per question: comprehensiveness is the share of key facts present, "
-        "empowerment is the share of secondary facts present, and directness is key facts divided by sentences returned. "
+        "empowerment is the share of secondary facts present, and directness is key facts divided by sentences returned. Directness is "
+        "reported twice because averaging a ratio per question and dividing totals across questions are different numbers, and the first "
+        "flatters a system that is terse on the questions it fails. "
         "Diversity is not scored separately because every answer is assembled from retrieved sentences, and the sentence "
         "count next to it shows how much text each system spent.",
         "",
-        "| System | Comprehensiveness | Empowerment | Directness | Sentences |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "| System | Comprehensiveness | Empowerment | Directness per question | Directness pooled | Sentences |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for name, scores in report["systems"].items():
         lines.append(
             f"| {name} | {scores['comprehensiveness'] * 100:.1f}% | {scores['empowerment'] * 100:.1f}% | "
-            f"{scores['directness'] * 100:.1f}% | {scores['sentences']:.1f} |"
+            f"{scores['directness'] * 100:.1f}% | {scores['directness_pooled'] * 100:.1f}% | {scores['sentences']:.1f} |"
         )
     lines.extend(["", "## Community level sensitivity", "",
                   f"The global path maps over the summaries of one level, here level {report['global_level']}, unweighted so the "
@@ -246,7 +256,7 @@ def render(report: dict, items: list[Item], answers: dict[str, dict[str, str]]) 
                   f"{report['global_power']}, chosen on the same held out chunks as the level, so the questions do not enter that choice. "
                   "The table below is the in sample view, scored on the questions, and is shown only so a reader can see how flat or "
                   "steep the choice is:", "",
-                  "| Exponent | Comprehensiveness | Empowerment | Directness |",
+                  "| Exponent | Comprehensiveness | Empowerment | Directness per question |",
                   "| --- | ---: | ---: | ---: |"])
     for power, comp, emp, direct in report["weights"]:
         lines.append(f"| {power:.2f} | {comp * 100:.1f}% | {emp * 100:.1f}% | {direct * 100:.1f}% |")
